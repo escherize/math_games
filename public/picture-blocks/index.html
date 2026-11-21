@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#27306b">
+<title>Picture Blocks</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700&display=swap">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font-size: 14px; }
+  /* Layout: full-bleed 3D toy shelf; a thin HUD strip on top, one skip control at the bottom. Single committed look. */
+  :root {
+    --sky: #27306b;
+    --sky-deep: #171c47;
+    --ink: #fff8e7;
+    --ink-soft: #b9c0ee;
+    --red: #ff5d5d;
+    --yellow: #ffc93c;
+    --green: #3ddc97;
+    --blue: #4cc9f0;
+    --panel: rgba(18, 22, 60, 0.78);
+    --display: "Fredoka", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+    --body: "Nunito", "Segoe UI", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  body {
+    background: var(--sky);
+    color: var(--ink);
+    font-family: var(--body);
+    overflow: hidden;
+    position: relative;
+  }
+  #stage { position: absolute; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+
+  .hud {
+    position: absolute; left: 0; right: 0;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex; gap: 12px; align-items: center;
+    pointer-events: none;
+  }
+  .hud-top { top: 0; padding-block: 14px; justify-content: space-between; flex-wrap: wrap; }
+  .hud-bottom { bottom: 0; padding-block: 16px; flex-direction: column; gap: 8px; }
+  .count {
+    font-family: var(--display); font-weight: 600; font-size: 1.05rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .tally { display: flex; gap: 14px; font-weight: 700; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+  .tally .named { color: var(--green); }
+  .tally .skipped { color: var(--yellow); }
+  .home { color: var(--ink-soft); font-weight: 700; font-size: 0.95rem; text-decoration: none; pointer-events: auto; }
+  .home:hover, .home:focus-visible { color: var(--ink); }
+  .hint { color: var(--ink-soft); font-size: 0.9rem; text-align: center; margin: 0; }
+
+  button {
+    font-family: var(--display); font-weight: 600; font-size: 1rem;
+    color: var(--sky-deep); background: var(--yellow);
+    border: 0; border-radius: 999px; padding: 10px 22px;
+    cursor: pointer; pointer-events: auto;
+    box-shadow: 0 4px 0 #c98f12;
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #c98f12; }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  button kbd {
+    font-family: var(--body); font-size: 0.75rem; font-weight: 700;
+    background: rgba(23, 28, 71, 0.16); border-radius: 6px; padding: 2px 6px; margin-left: 6px;
+  }
+
+  #keys {
+    position: absolute; left: 0; bottom: 0; width: 1px; height: 1px;
+    opacity: 0; border: 0; padding: 0; font-size: 16px;
+  }
+
+  #end {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    background: rgba(23, 28, 71, 0.6);
+  }
+  .end-card {
+    background: var(--panel); border-radius: 24px; padding: 28px;
+    max-width: 30rem; width: 100%; max-height: 90%; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 14px; align-items: flex-start;
+  }
+  .end-card h1 { font-family: var(--display); font-weight: 700; font-size: 1.9rem; margin: 0; text-wrap: balance; }
+  .end-card p { margin: 0; font-size: 1.05rem; line-height: 1.5; }
+  .end-card ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+  .end-card li { background: rgba(255, 248, 231, 0.1); border-radius: 10px; padding: 4px 10px; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div id="stage"></div>
+
+<div class="hud hud-top">
+  <a class="home" href="../">&larr; Math Games</a>
+  <div class="count" id="count">Picture 1</div>
+  <div class="tally"><span class="named" id="named">Named 0</span><span class="skipped" id="skipped">Skipped 0</span></div>
+</div>
+
+<div class="hud hud-bottom">
+  <button id="skip" type="button">Skip <kbd>Enter</kbd></button>
+  <p class="hint" id="hint">Type what the picture shows. No timer. Wrong keys bounce off.</p>
+</div>
+
+<input id="keys" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type the name of the picture">
+
+<div id="end" hidden>
+  <div class="end-card">
+    <h1>That's every picture</h1>
+    <p id="end-summary"></p>
+    <ul id="end-list"></ul>
+    <button id="again" type="button">Play again <kbd>Enter</kbd></button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  const PICTURES = [
+    ['🍎','apple'],['🍌','banana'],['🍕','pizza'],['🚀','rocket'],['🎸','guitar'],['🐙','octopus'],
+    ['🌵','cactus'],['🌈','rainbow'],['🐧','penguin'],['🦒','giraffe'],['🐘','elephant'],['🐢','turtle'],
+    ['🦋','butterfly'],['🍄','mushroom'],['🌋','volcano'],['⚓','anchor'],['☂️','umbrella'],['🔑','key'],
+    ['⛄','snowman'],['🤖','robot'],['👻','ghost'],['👑','crown'],['💎','diamond'],['🔨','hammer'],
+    ['✂️','scissors'],['🕯️','candle'],['🎈','balloon'],['🥕','carrot'],['🧀','cheese'],['🍩','donut'],
+    ['🍋','lemon'],['🍓','strawberry'],['🍍','pineapple'],['🐳','whale'],['🦉','owl'],['🕷️','spider'],
+    ['🐌','snail'],['🔔','bell'],['🎲','dice'],['🪁','kite'],['🥁','drum'],['🎺','trumpet'],
+    ['🔭','telescope'],['🧲','magnet'],['🪜','ladder'],['🧭','compass'],['⛺','tent'],['🦩','flamingo'],
+    ['🦔','hedgehog'],['🪗','accordion'],['🦥','sloth'],['🪃','boomerang'],['🦦','otter'],['🪕','banjo']
+  ];
+  const TOY = ['#ff5d5d', '#ffc93c', '#3ddc97', '#4cc9f0'];
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), keys = $('keys');
+
+  // ---------- scene ----------
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#27306b');
+  scene.fog = new THREE.Fog('#27306b', 12, 30);
+
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+  const CAM = new THREE.Vector3(0, 0.6, 9);
+  camera.position.copy(CAM);
+  camera.lookAt(0, 0.2, 0);
+
+  scene.add(new THREE.HemisphereLight('#ffffff', '#3a3f8a', 0.95));
+  const sun = new THREE.DirectionalLight('#ffffff', 0.75);
+  sun.position.set(3, 6, 5);
+  scene.add(sun);
+
+  // drifting toy shapes in the distance
+  const drift = [];
+  const driftGeos = [new THREE.BoxGeometry(1, 1, 1), new THREE.SphereGeometry(0.6, 20, 14), new THREE.TorusGeometry(0.55, 0.22, 12, 28), new THREE.ConeGeometry(0.6, 1.1, 4)];
+  for (let i = 0; i < 18; i++) {
+    const m = new THREE.Mesh(driftGeos[i % 4], new THREE.MeshStandardMaterial({ color: TOY[i % 4], roughness: 0.6 }));
+    const side = i % 2 ? 1 : -1;
+    m.position.set(side * (4 + Math.random() * 9), -4 + Math.random() * 9, -5 - Math.random() * 12);
+    m.rotation.set(Math.random() * 6, Math.random() * 6, 0);
+    m.userData = { spin: 0.1 + Math.random() * 0.25, bob: Math.random() * 6, y: m.position.y };
+    scene.add(m); drift.push(m);
+  }
+
+  // ---------- picture card ----------
+  function pictureTexture(emoji) {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff8e7'; g.fillRect(0, 0, 512, 512);
+    g.strokeStyle = '#ffc93c'; g.lineWidth = 18; g.strokeRect(9, 9, 494, 494);
+    g.font = '300px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#171c47';
+    g.fillText(emoji, 256, 276);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return t;
+  }
+  const edgeMat = new THREE.MeshStandardMaterial({ color: '#ffc93c', roughness: 0.5 });
+  const backMat = new THREE.MeshStandardMaterial({ color: '#4cc9f0', roughness: 0.5 });
+  const faceMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 });
+  const card = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 0.16), [edgeMat, edgeMat, edgeMat, edgeMat, faceMat, backMat]);
+  const cardGroup = new THREE.Group();
+  cardGroup.position.set(0, 1.75, 0);
+  cardGroup.add(card);
+  scene.add(cardGroup);
+  let flip = 0;
+
+  function showPicture(emoji, animate) {
+    const swap = () => { if (faceMat.map) faceMat.map.dispose(); faceMat.map = pictureTexture(emoji); faceMat.needsUpdate = true; };
+    if (!animate || reduceMotion) { swap(); return; }
+    let swapped = false;
+    tween(0.55, t => {
+      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      flip = e * Math.PI * 2;
+      if (!swapped && t >= 0.5) { swapped = true; swap(); }
+    }, () => { flip = 0; });
+  }
+
+  // ---------- letter blocks ----------
+  const row = new THREE.Group();
+  row.position.set(0, -1.75, 0);
+  scene.add(row);
+  const STEP = 1.14;
+  const blockGeo = new THREE.BoxGeometry(1, 1, 1);
+  const slotGeo = new THREE.BoxGeometry(1, 0.1, 1);
+  const slotMat = new THREE.MeshStandardMaterial({ color: '#3d478f', roughness: 0.8 });
+  const slotOn = new THREE.MeshStandardMaterial({ color: '#5a66c4', roughness: 0.6, emissive: '#ffc93c', emissiveIntensity: 0.3 });
+  const confGeo = new THREE.BoxGeometry(0.16, 0.16, 0.05);
+  const confMats = TOY.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
+
+  const matCache = {};
+  function letterMat(ch, color) {
+    const k = ch + color;
+    if (matCache[k]) return matCache[k];
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = color; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = 6; g.strokeRect(9, 9, 110, 110);
+    g.font = '600 88px Fredoka, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = color === '#ffc93c' ? '#171c47' : '#ffffff';
+    g.fillText(ch.toUpperCase(), 64, 70);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    return (matCache[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.55 }));
+  }
+
+  // ---------- tiny animation helpers ----------
+  const tweens = [], bodies = [];
+  function tween(dur, fn, done, delay) { tweens.push({ dur, fn, done, t: -(delay || 0) }); }
+  function bounce(t) {
+    const n = 7.5625, d = 2.75;
+    if (t < 1 / d) return n * t * t;
+    if (t < 2 / d) return n * (t -= 1.5 / d) * t + 0.75;
+    if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + 0.9375;
+    return n * (t -= 2.625 / d) * t + 0.984375;
+  }
+  function fling(mesh, parent, v, life) {
+    bodies.push({ mesh, parent, v, life, w: new THREE.Vector3(Math.random() * 8 - 4, Math.random() * 8 - 4, Math.random() * 8 - 4) });
+  }
+
+  // ---------- game state ----------
+  let deck = [], idx = 0, word = '', pos = 0, busy = false, over = false;
+  let named = 0, skippedList = [], slots = [], blocks = [], shake = 0;
+
+  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  const slotX = i => (i - (word.length - 1) / 2) * STEP;
+
+  function fit() {
+    const w = stage.clientWidth || 1, h = stage.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    const visW = 2 * CAM.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+    row.scale.setScalar(Math.min(1, (visW * 0.9) / (Math.max(word.length, 1) * STEP)));
+    cardGroup.scale.setScalar(Math.min(1, (visW * 0.82) / 3));
+  }
+
+  function buildWord() {
+    while (row.children.length) row.remove(row.children[0]);
+    slots = []; blocks = []; pos = 0;
+    for (let i = 0; i < word.length; i++) {
+      const s = new THREE.Mesh(slotGeo, slotMat);
+      s.position.set(slotX(i), 0, 0);
+      row.add(s); slots.push(s);
+    }
+    markSlot(); fit();
+  }
+  function markSlot() { slots.forEach((s, i) => { s.material = i === pos ? slotOn : slotMat; }); }
+
+  function dropBlock(i, ch, color, delay) {
+    const b = new THREE.Mesh(blockGeo, letterMat(ch, color));
+    b.position.set(slotX(i), 0.55, 0);
+    row.add(b); blocks[i] = b;
+    if (reduceMotion) return;
+    b.position.y = 3.2; b.visible = !delay;
+    tween(0.38, t => { b.visible = true; b.position.y = 0.55 + (1 - bounce(t)) * 2.65; }, null, delay);
+  }
+
+  function updateHud() {
+    $('count').textContent = 'Picture ' + Math.min(idx + 1, deck.length) + ' of ' + deck.length;
+    $('named').textContent = 'Named ' + named;
+    $('skipped').textContent = 'Skipped ' + skippedList.length;
+  }
+
+  function start() {
+    deck = shuffle(PICTURES.slice()); idx = 0; named = 0; skippedList = []; over = false; busy = false;
+    $('end').hidden = true;
+    word = deck[0][1];
+    showPicture(deck[0][0], false);
+    buildWord(); updateHud();
+  }
+
+  function next() {
+    idx++;
+    if (idx >= deck.length) return finish();
+    word = deck[idx][1];
+    showPicture(deck[idx][0], true);
+    buildWord(); updateHud();
+    busy = false;
+  }
+
+  function finish() {
+    over = true; busy = false;
+    $('end-summary').textContent = skippedList.length
+      ? 'You named ' + named + ' of ' + deck.length + '. These ones got skipped:'
+      : 'You named all ' + deck.length + ' without skipping one.';
+    const ul = $('end-list'); ul.textContent = '';
+    skippedList.forEach(p => { const li = document.createElement('li'); li.textContent = p[0] + ' ' + p[1]; ul.appendChild(li); });
+    $('end').hidden = false;
+  }
+
+  function type(ch) {
+    if (busy || over) return;
+    if (ch === word[pos]) {
+      dropBlock(pos, ch, TOY[pos % 4]);
+      pos++; markSlot();
+      if (pos === word.length) win();
+    } else {
+      wrong(ch);
+    }
+  }
+
+  // wrong key: the block lands, shudders, and throws itself away. Nothing to delete by hand.
+  function wrong(ch) {
+    const b = new THREE.Mesh(blockGeo, letterMat(ch, '#8b93c9'));
+    const x = slotX(pos);
+    b.position.set(x, 0.55, 0);
+    row.add(b);
+    if (reduceMotion) { setTimeout(() => row.remove(b), 250); return; }
+    shake = 0.12;
+    tween(0.26, t => { b.position.x = x + Math.sin(t * 38) * 0.12 * (1 - t); }, () => {
+      fling(b, row, new THREE.Vector3(Math.random() * 3 - 1.5, 5.5, -4), 1.4);
+    });
+  }
+
+  function win() {
+    busy = true; named++; updateHud();
+    if (!reduceMotion) {
+      blocks.forEach((b, i) => tween(0.42, t => { b.position.y = 0.55 + Math.sin(Math.PI * t) * 0.7; b.rotation.y = t * Math.PI * 2; }, () => { b.rotation.y = 0; }, 0.4 + i * 0.05));
+      for (let i = 0; i < 36; i++) {
+        const c = new THREE.Mesh(confGeo, confMats[i % 4]);
+        c.position.copy(cardGroup.position); c.position.z = 0.4;
+        scene.add(c);
+        const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 4;
+        fling(c, scene, new THREE.Vector3(Math.cos(a) * s, Math.sin(a) * s + 3, Math.random() * 2), 1.6);
+      }
+    }
+    setTimeout(next, reduceMotion ? 700 : 1250);
+  }
+
+  function skip() {
+    if (over) return;
+    if (busy) return;
+    busy = true;
+    skippedList.push(deck[idx]); updateHud();
+    slots.forEach(s => { s.material = slotMat; });
+    for (let i = pos; i < word.length; i++) dropBlock(i, word[i], '#8b93c9', (i - pos) * 0.04);
+    setTimeout(next, 1500);
+  }
+
+  // ---------- input ----------
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (over) start(); else skip();
+      return;
+    }
+    if (document.activeElement === keys) return; // the input event handles letters
+    if (/^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); type(e.key.toLowerCase()); }
+  });
+  keys.addEventListener('input', () => {
+    const v = keys.value; keys.value = '';
+    for (const ch of v.toLowerCase()) if (/[a-z]/.test(ch)) type(ch);
+  });
+  const focusKeys = () => { try { keys.focus({ preventScroll: true }); } catch (e) { keys.focus(); } };
+  stage.addEventListener('pointerdown', e => { e.preventDefault(); focusKeys(); });
+  $('skip').addEventListener('click', () => { skip(); focusKeys(); });
+  $('again').addEventListener('click', () => { start(); focusKeys(); });
+
+  let px = 0, py = 0;
+  window.addEventListener('pointermove', e => {
+    px = (e.clientX / window.innerWidth) * 2 - 1;
+    py = (e.clientY / window.innerHeight) * 2 - 1;
+  });
+  window.addEventListener('resize', fit);
+
+  // ---------- loop ----------
+  const clock = new THREE.Clock();
+  function frame() {
+    const dt = Math.min(clock.getDelta(), 0.05), now = clock.elapsedTime;
+
+    for (let i = tweens.length - 1; i >= 0; i--) {
+      const tw = tweens[i]; tw.t += dt;
+      if (tw.t < 0) continue;
+      const t = Math.min(tw.t / tw.dur, 1);
+      tw.fn(t);
+      if (t >= 1) { tweens.splice(i, 1); if (tw.done) tw.done(); }
+    }
+    for (let i = bodies.length - 1; i >= 0; i--) {
+      const b = bodies[i];
+      b.v.y -= 14 * dt;
+      b.mesh.position.addScaledVector(b.v, dt);
+      b.mesh.rotation.x += b.w.x * dt; b.mesh.rotation.y += b.w.y * dt; b.mesh.rotation.z += b.w.z * dt;
+      b.life -= dt;
+      if (b.life < 0.3) b.mesh.scale.setScalar(Math.max(b.life / 0.3, 0.001));
+      if (b.life <= 0) { b.parent.remove(b.mesh); bodies.splice(i, 1); }
+    }
+
+    const still = reduceMotion ? 0 : 1;
+    card.rotation.y = flip + still * (px * 0.28 + Math.sin(now * 0.7) * 0.07);
+    card.rotation.x = still * (py * 0.16);
+    card.position.y = still * Math.sin(now * 1.1) * 0.08;
+    slotOn.emissiveIntensity = 0.3 + still * Math.sin(now * 5) * 0.15;
+    if (still) for (const m of drift) {
+      m.rotation.x += m.userData.spin * dt; m.rotation.y += m.userData.spin * 0.7 * dt;
+      m.position.y = m.userData.y + Math.sin(now * 0.4 + m.userData.bob) * 0.5;
+    }
+    shake = Math.max(0, shake - dt);
+    camera.position.x = CAM.x + (shake ? (Math.random() - 0.5) * shake * 0.6 : 0);
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+
+  function boot() { start(); fit(); focusKeys(); frame(); }
+  const fontReady = document.fonts && document.fonts.load ? document.fonts.load('600 88px Fredoka') : Promise.resolve();
+  Promise.race([fontReady, new Promise(r => setTimeout(r, 1500))]).then(boot, boot);
+})();
+</script>
+</body>
+</html>

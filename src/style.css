@@ -93,6 +93,12 @@ a { color: inherit; }
 .card :focus-visible { outline-color: var(--tint-deep); }
 ::selection { background: #cfe8f8; }
 
+.extras { margin-top: 28px; }
+.extras h2 { font-size: 1.1rem; margin: 0 0 10px; }
+.extra { display: inline-grid; gap: 2px; background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); padding: 12px 16px; text-decoration: none; }
+.extra span { font-size: 0.8rem; color: var(--muted); }
+.extra:hover { background: var(--found); }
+
 .stats { margin-top: 28px; }
 .stats h2 { font-size: 1.1rem; margin: 0 0 10px; }
 .stat-row { display: flex; gap: 12px; flex-wrap: wrap; }
