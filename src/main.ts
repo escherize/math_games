@@ -63,6 +63,7 @@ function renderHub() {
   const grid = el('div', 'hub-grid')
   for (const g of games) grid.append(renderCartridge(g))
   app.append(grid)
+  app.append(renderExtras())
   app.append(renderStats())
 }
 
@@ -140,6 +141,20 @@ function renderLevels(g: Cartridge): HTMLElement {
   const now = el('div', 'now')
   now.append(el('span', 'where', `Level ${current.index} of ${levels.length}`), el('span', 'name', current.name))
   wrap.append(track, now)
+  return wrap
+}
+
+/**
+ * Games that are not Cartridges: standalone pages under public/ with no
+ * rules, levels or stats. Picture Blocks is a typing game, not a math board.
+ */
+function renderExtras(): HTMLElement {
+  const wrap = el('section', 'extras')
+  wrap.append(el('h2', '', 'Not math'))
+  const a = el('a', 'extra') as HTMLAnchorElement
+  a.href = 'picture-blocks/index.html'
+  a.append(el('b', '', 'Picture Blocks'), el('span', '', 'Type the name of the picture, or skip it. No timer.'))
+  wrap.append(a)
   return wrap
 }
 
