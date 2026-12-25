@@ -64,4 +64,14 @@ describe('StatsStore', () => {
     s.recordAttempt({ fact: '7+8', correct: true, ms: 4000 })
     expect(s.weakestFacts(1)[0].fact).toBe('7+8')
   })
+
+  it('isolates stores with distinct storage keys', () => {
+    const storage = memStorage()
+    const kids = new StatsStore(storage)
+    const dad = new StatsStore(storage, 'math-games.dad.stats.v1')
+    kids.recordLevel('addto3', 3)
+    dad.recordLevel('qps-daily', 2)
+    expect(kids.totalStars()).toBe(3)
+    expect(dad.totalStars()).toBe(2)
+  })
 })

@@ -59,13 +59,16 @@ export function factKey(a: number, b: number, op: '+' | '×' = '+'): string {
 export class StatsStore {
   private data: StatsData
 
-  constructor(private storage: Pick<Storage, 'getItem' | 'setItem'> | null = safeLocalStorage()) {
+  constructor(
+    private storage: Pick<Storage, 'getItem' | 'setItem'> | null = safeLocalStorage(),
+    private storageKey = KEY,
+  ) {
     this.data = this.load()
   }
 
   private load(): StatsData {
     try {
-      const raw = this.storage?.getItem(KEY)
+      const raw = this.storage?.getItem(this.storageKey)
       if (raw) {
         const parsed = JSON.parse(raw) as StatsData
         if (parsed.version === 1) return { ...parsed, levels: parsed.levels ?? {} }
@@ -78,7 +81,7 @@ export class StatsStore {
 
   private save() {
     try {
-      this.storage?.setItem(KEY, JSON.stringify(this.data))
+      this.storage?.setItem(this.storageKey, JSON.stringify(this.data))
     } catch {
       /* quota or private mode: stats are best-effort */
     }

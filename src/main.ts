@@ -1,25 +1,73 @@
 import './style.css'
+import './dad/dad.css'
 import { unlockedCount } from './engine/levels'
 import { findGame, games } from './engine/registry'
 import { describeRules, loadRules, type PacedRules, type Preset } from './engine/rules'
 import { StatsStore } from './engine/stats'
 import type { Cartridge } from './engine/cartridge'
+import { currentDadLevel, renderAudienceSwitch, renderDadHub } from './dad/hub'
+import { mountDadPlay, type DadMixEntry } from './dad/play'
+import { dadDrills, findDadDrill } from './dad/registry'
+import { renderDadSettings } from './dad/settings'
 import { mountPlay, type MixEntry, type PlayInstance } from './ui/play'
 import { dressOf, LOCK_SVG, STAR_SVG } from './ui/emblems'
 import { el, renderSettings } from './ui/settings'
 
 const app = document.getElementById('app')!
 const stats = new StatsStore()
+const dadStats = new StatsStore(undefined, 'math-games.dad.stats.v1')
 let current: PlayInstance | null = null
 
 function go(hash: string) {
   location.hash = hash
 }
 
+function dadMixPlaylist(): DadMixEntry[] {
+  return dadDrills.map((drill) => ({ drill, level: currentDadLevel(drill, dadStats) }))
+}
+
 function route() {
   current?.destroy()
   current = null
-  const [, section, id, levelId] = location.hash.split('/')
+  const [, section, id, levelId, subLevelId] = location.hash.split('/')
+
+  if (section === 'dad') {
+    if (id === 'mix') {
+      app.innerHTML = ''
+      const playlist = dadMixPlaylist()
+      current = mountDadPlay(app, playlist[0].drill, {
+        stats: dadStats,
+        playlist,
+        exit: () => go('#/dad'),
+        openLevel: () => go('#/dad'),
+      })
+      return
+    }
+    if (id === 'play' && levelId) {
+      const drill = findDadDrill(levelId)
+      const lvl = drill && subLevelId ? drill.levels.find((l) => l.id === subLevelId) : undefined
+      if (drill && (lvl || !subLevelId)) {
+        app.innerHTML = ''
+        current = mountDadPlay(app, drill, {
+          stats: dadStats,
+          level: lvl,
+          exit: () => go('#/dad'),
+          openLevel: (lid) => go(`#/dad/play/${drill.id}/${lid}`),
+        })
+        return
+      }
+    }
+    if (id === 'settings' && levelId) {
+      const drill = findDadDrill(levelId)
+      if (drill) {
+        renderDadSettings(app, drill, () => go('#/dad'))
+        return
+      }
+    }
+    renderDadHub(app, dadStats, go)
+    return
+  }
+
   const game = id ? findGame(id) : undefined
   const level = game && levelId ? game.rules.presets.find((l) => l.id === levelId) : undefined
   if (section === 'mix') {
@@ -54,7 +102,9 @@ function mixPlaylist(): MixEntry[] {
 function renderHub() {
   app.innerHTML = ''
   const top = el('div', 'topbar')
-  top.append(el('h1', '', 'Math Games'))
+  const left = el('div', 'topbar-left')
+  left.append(el('h1', '', 'Math Games'), renderAudienceSwitch('kids', go))
+  top.append(left)
   const mix = el('button', 'btn mix', 'Mix: one puzzle from every game') as HTMLButtonElement
   mix.onclick = () => go('#/mix')
   top.append(mix)
